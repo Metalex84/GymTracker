@@ -112,7 +112,15 @@ export function createAccountUI({ replaceState, render, getState }, { client = c
           <button class="btn primary" type="submit">${busy ? 'Espera…' : { signin: 'Entrar', signup: 'Registrarme', reset: 'Enviar enlace', update: 'Guardar contraseña' }[mode]}</button>
         </fieldset>
       </form>
-      ${mode === 'signin' || mode === 'signup' ? `<button class="btn google" data-account-act="google" ${!supabase || busy ? 'disabled' : ''}>Continuar con Google</button>` : ''}
+      ${mode === 'signin' || mode === 'signup' ? `<button class="btn google" data-account-act="google" ${!supabase || busy ? 'disabled' : ''}>
+        <svg class="google-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.89-1.74 2.98-4.3 2.98-7.36Z"/>
+          <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.42l-3.24-2.51c-.9.6-2.04.96-3.38.96-2.6 0-4.8-1.76-5.59-4.12H3.07v2.59A10 10 0 0 0 12 22Z"/>
+          <path fill="#FBBC05" d="M6.41 13.91a6 6 0 0 1 0-3.82V7.5H3.07a10 10 0 0 0 0 9l3.34-2.59Z"/>
+          <path fill="#EA4335" d="M12 5.97c1.47 0 2.79.5 3.82 1.5l2.87-2.87A9.61 9.61 0 0 0 12 2a10 10 0 0 0-8.93 5.5l3.34 2.59C7.2 7.73 9.4 5.97 12 5.97Z"/>
+        </svg>
+        <span>Continuar con Google</span>
+      </button>` : ''}
       ${notice}
       <div class="auth-links row">
         ${mode !== 'update' ? `<button class="btn sm ghost" data-account-act="mode" data-mode="${mode === 'signin' ? 'signup' : 'signin'}" ${disabled}>${mode === 'signin' ? 'Crear cuenta' : 'Ya tengo cuenta'}</button>

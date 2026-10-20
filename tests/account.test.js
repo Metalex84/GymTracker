@@ -99,7 +99,13 @@ test('Google usa OAuth y la URL de retorno de la aplicación', async (t) => {
   const ctx = setup(t);
   ctx.emit('INITIAL_SESSION', null);
   await settle();
-  ctx.click('google');
+  const button = document.querySelector('[data-account-act="google"]');
+  assert.equal(button.textContent.trim(), 'Continuar con Google');
+  const icon = button.querySelector('svg');
+  assert.ok(icon);
+  assert.equal(icon.getAttribute('aria-hidden'), 'true');
+  assert.equal(icon.getAttribute('focusable'), 'false');
+  icon.querySelector('path').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await settle();
   assert.deepEqual(ctx.calls[0], ['google', {
     provider: 'google', options: { redirectTo: 'https://gym.example/' },
