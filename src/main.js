@@ -3,6 +3,7 @@ import manifest from '@bryllim/workout-guide/manifest.json';
 import { getAssetUrl } from '@bryllim/workout-guide';
 import { defaults, save } from './store.js';
 import { createAccountUI } from './account.js';
+import { bindProfileUI, profileView } from './profile-ui.js';
 
 /* ------------------------------------------------------------------ */
 /* Datos del catálogo                                                  */
@@ -59,8 +60,11 @@ const ui = { tab: 'catalog', q: '', muscle: '', equipment: '', hideStretch: fals
 
 const persist = () => {
   if (account.isGuest) {
-    if (!save(S)) toast('No se pudo guardar en este navegador');
-  } else account.save(S);
+    const saved = save(S);
+    if (!saved) toast('No se pudo guardar en este navegador');
+    return saved;
+  }
+  return account.save(S);
 };
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (v) => {
@@ -177,6 +181,7 @@ function renderTabs() {
     ['catalog', 'Ejercicios', 0],
     ['workout', 'Entreno', count],
     ['history', 'Progreso', 0],
+    ['profile', 'Perfil', 0],
   ];
   el.innerHTML = tabs
     .map(([id, label, n]) => `<button data-act="tab" data-id="${id}" class="${ui.tab === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</button>`)
@@ -187,6 +192,7 @@ function renderView() {
   const el = document.getElementById('view');
   if (ui.tab === 'catalog') el.innerHTML = catalogView();
   else if (ui.tab === 'workout') el.innerHTML = workoutView();
+  else if (ui.tab === 'profile') el.innerHTML = profileView(S, account.isGuest);
   else el.innerHTML = historyView();
   if (ui.tab === 'catalog') renderGrid();
 }
@@ -209,7 +215,7 @@ function catalogView() {
     <div class="row small muted">
       <span id="count"></span>
     </div>
-    <div class="grid" id="grid"></div>
+    <div class="grid ${S.settings.exerciseView === 'list' ? 'exercise-list' : ''}" id="grid"></div>
     ${creditHtml()}`;
 }
 
@@ -585,5 +591,10 @@ account = createAccountUI({
     ui.timer = null;
     ui.progress = '';
   },
+});
+bindProfileUI({
+  getState: () => S,
+  canEdit: () => account.allowed() && !account.locked(),
+  persist,
 });
 account.start();

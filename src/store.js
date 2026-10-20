@@ -1,9 +1,12 @@
+import { normalizeProfile } from './profile.js';
+
 // La clave original se conserva exclusivamente para el modo invitado.
 const KEY = 'gym-tracker:v1';
 export const defaults = () => ({
   workout: null, // entreno en curso
   history: [], // entrenos terminados, el más reciente primero
-  settings: { rest: 90 },
+  settings: { rest: 90, exerciseView: 'grid' },
+  profile: normalizeProfile(),
 });
 
 export function normalize(raw = {}) {
@@ -11,7 +14,11 @@ export function normalize(raw = {}) {
   return {
     workout: raw?.workout ?? d.workout,
     history: Array.isArray(raw?.history) ? raw.history : d.history,
-    settings: { ...d.settings, ...(raw?.settings || {}) },
+    settings: {
+      ...d.settings, ...(raw?.settings || {}),
+      exerciseView: raw?.settings?.exerciseView === 'list' ? 'list' : 'grid',
+    },
+    profile: normalizeProfile(raw?.profile),
   };
 }
 

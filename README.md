@@ -21,10 +21,18 @@ npm run build    # genera dist/
   hiciste la última vez.
 - **Progreso**: historial de entrenos, volumen total y gráfica de evolución por ejercicio
   (1RM estimado con la fórmula de Epley en ejercicios con peso; máximo de repeticiones en los demás).
+- **Perfil**: nombre, fecha de nacimiento opcional y foto con vista previa y opción de quitarla.
+  Acepta JPG, PNG o WebP de hasta 5 MB; recorta el centro y guarda solo una copia JPEG de 256 × 256,
+  no el original. Permite elegir el catálogo en cuadrícula (predeterminado) o lista.
+  Pulsa «Guardar cambios» para aplicar las modificaciones.
 
 La pantalla inicial permite iniciar sesión o continuar sin cuenta. Sin cuenta, los datos siguen en
 `localStorage` (clave original `gym-tracker:v1`). Con una cuenta, Supabase Auth gestiona la sesión y
 PostgreSQL guarda historial, entreno en curso y preferencias por usuario. No hace falta un servidor propio.
+El perfil y la foto reducida se guardan en ese mismo estado privado por usuario (JSONB);
+no necesitan un bucket público ni una migración adicional. En modo local permanecen en el navegador.
+El perfil no modifica el correo ni los datos del proveedor de acceso. Importar entrenos locales
+conserva el perfil y las preferencias de la cuenta.
 
 ## Configurar Supabase
 

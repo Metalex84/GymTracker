@@ -87,6 +87,10 @@ h2 { font-size: 18px; margin: 0; }
 .thumb { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--tile); display: block; }
 .card .meta { padding: 10px 12px 12px; }
 .card .name { font-weight: 700; line-height: 1.25; }
+.grid.exercise-list { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.exercise-list .card { flex-direction: row; align-items: center; min-width: 0; }
+.exercise-list .thumb { width: 80px; height: 80px; flex: none; }
+.exercise-list .meta { min-width: 0; overflow-wrap: anywhere; }
 
 /* Modal */
 .backdrop {
@@ -179,8 +183,29 @@ footer.credit a { color: var(--muted); }
 button:disabled { cursor: not-allowed; opacity: .5; }
 input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 [inert] { opacity: .5; }
+
+/* Perfil y preferencias */
+.profile-form { max-width: 680px; }
+.profile-form label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.profile-form input:not([type=radio]) {
+  width: 100%; min-width: 0; padding: 10px 12px; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.profile-photo { margin: 18px 0; gap: 18px; }
+.profile-avatar { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; display: block; }
+.profile-avatar.placeholder { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-size: 13px; }
+.photo-controls { flex: 1; min-width: 200px; }
+.profile-fields { display: grid; gap: 14px; }
+.view-options { border: 1px solid var(--line); border-radius: 10px; margin: 24px 0 0; padding: 12px; min-width: 0; }
+.view-options legend { font-weight: 700; padding: 0 6px; }
+.view-options p { margin-top: 0; }
+.view-options label { display: flex; align-items: center; gap: 8px; padding: 12px; background: var(--surface-2); border-radius: 8px; margin: 0; }
+.view-options input { accent-color: var(--accent); }
+#profile-message:empty { display: none; }
+@media (min-width: 640px) { .profile-fields { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 480px) {
   .top .wrap { flex-wrap: wrap; }
   nav.tabs { width: 100%; justify-content: center; }
+  nav.tabs button { padding: 8px 10px; font-size: 14px; }
   .auth-card { margin-top: 24px; padding: 18px; }
 }
