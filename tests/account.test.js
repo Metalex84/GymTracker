@@ -73,6 +73,48 @@ test('sin configuración explica cómo activarla y permite usar el progreso loca
   assert.equal(ctx.account.allowed(), false);
 });
 
+test('la barra muestra el correo sin nombre y un emoticono neutral sin foto', async (t) => {
+  const ctx = setup(t);
+  ctx.remote.set('a', { state: { ...defaults(), profile: { name: '   ' } }, revision: 1 });
+  ctx.emit('INITIAL_SESSION', 'a');
+  await settle();
+  assert.equal(document.querySelector('.account-name').textContent, 'a@example.com');
+  const avatar = document.querySelector('.account-avatar');
+  assert.equal(avatar.textContent, '😐');
+  assert.equal(avatar.getAttribute('role'), 'img');
+  assert.equal(avatar.getAttribute('aria-label'), 'Sin foto de perfil');
+  assert.equal(document.querySelector('.account-identity img'), null);
+});
+
+test('la barra usa el perfil guardado y vuelve al correo al borrar el nombre', async (t) => {
+  const ctx = setup(t);
+  const photo = 'data:image/jpeg;base64,/9j/AAAA';
+  ctx.remote.set('a', {
+    state: { ...defaults(), profile: { name: ' Ana ', photo } }, revision: 1,
+  });
+  ctx.emit('INITIAL_SESSION', 'a');
+  await settle();
+  assert.equal(document.querySelector('.account-name').textContent, 'Ana');
+  assert.equal(document.querySelector('.account-avatar').getAttribute('src'), photo);
+  assert.equal(document.querySelector('.account-avatar').getAttribute('alt'), 'Foto de perfil');
+  assert.equal(document.querySelector('.account-avatar.placeholder'), null);
+
+  ctx.getState().profile.name = '<img src=x onerror=alert(1)>';
+  document.getElementById('account-root').innerHTML = ctx.account.html();
+  assert.equal(document.querySelector('.account-name').textContent, '<img src=x onerror=alert(1)>');
+  assert.equal(document.querySelector('.account-name img'), null);
+
+  ctx.getState().profile = { name: '', photo: '' };
+  document.getElementById('account-root').innerHTML = ctx.account.html();
+  assert.equal(document.querySelector('.account-name').textContent, 'a@example.com');
+  assert.equal(document.querySelector('.account-avatar').textContent, '😐');
+
+  ctx.emit('SIGNED_IN', 'b');
+  await settle();
+  assert.equal(document.querySelector('.account-name').textContent, 'b@example.com');
+  assert.equal(document.querySelector('.account-identity img'), null);
+});
+
 test('login por correo carga la cuenta y salir no muestra datos de esa cuenta', async (t) => {
   const ctx = setup(t);
   ctx.remote.set('a', { state: { ...defaults(), history: [{ id: 'private-a' }] }, revision: 1 });

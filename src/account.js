@@ -1,6 +1,7 @@
 import { supabase as configuredSupabase, redirectTo } from './supabase.js';
 import { createCloudStore, supabaseRepository } from './cloud-store.js';
 import { defaults, load, hasProgress, mergeLocal } from './store.js';
+import { normalizeProfile } from './profile.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -89,8 +90,16 @@ export function createAccountUI({ replaceState, render, getState }, { client = c
         conflict: 'Hay cambios de otro dispositivo. Recarga la nube para continuar; tus cambios pendientes no se han enviado.',
       };
       const importable = sync.ready && !locked() && !importDismissed && hasProgress(load());
+      const profile = normalizeProfile(getState().profile);
+      const identity = profile.name || user.email || 'Mi cuenta';
       return `<section class="account-bar">
-        <div class="row"><span class="account-email">${esc(user.email || 'Mi cuenta')}</span><span class="spacer"></span>
+        <div class="row">
+          <div class="account-identity">
+            ${profile.photo
+              ? `<img class="account-avatar" src="${esc(profile.photo)}" alt="Foto de perfil" />`
+              : '<span class="account-avatar placeholder" role="img" aria-label="Sin foto de perfil">😐</span>'}
+            <span class="account-name">${esc(identity)}</span>
+          </div><span class="spacer"></span>
           <button class="btn sm" data-account-act="reload" ${sync.status === 'saving' || sync.status === 'loading' || busy ? 'disabled' : ''}>Recargar nube</button>
           <button class="btn sm ghost" data-account-act="logout" ${disabled}>Cerrar sesión</button></div>
         <p class="small ${sync.status === 'error' || locked() ? 'error' : 'muted'}" role="status">${labels[sync.status] || ''}
