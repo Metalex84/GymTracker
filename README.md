@@ -4,7 +4,8 @@ App web para registrar tus entrenamientos de gimnasio. Usa el catálogo de 302 e
 del paquete [`@bryllim/workout-guide`](https://bryllim.github.io/workout-guide/).
 
 ## Arrancar
-Usa Node.js 26+ (o una versión compatible con jsdom: 22.22.2+ de la rama 22 o 24.15.0+ de la rama 24).
+Usa Node.js 24 LTS actualizado (mínimo 24.15.0). También se admiten 22.22.2+ de la rama 22 o 26+.
+El requisito se declara en `package.json`; mantén Node actualizado al último parche de seguridad de tu rama.
 
 ```bash
 npm install
