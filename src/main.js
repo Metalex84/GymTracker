@@ -4,6 +4,7 @@ import { getAssetUrl } from '@bryllim/workout-guide';
 import { defaults, save } from './store.js';
 import { createAccountUI } from './account.js';
 import { bindProfileUI, profileView } from './profile-ui.js';
+import { exerciseNamesEs, exerciseAliasesEs } from './exercises-es.js';
 
 /* ------------------------------------------------------------------ */
 /* Datos del catálogo                                                  */
@@ -23,10 +24,13 @@ const ES = {
   },
 };
 const tr = (kind, key) => ES[kind][key] || key;
+const normalizeSearch = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 const EX = manifest.map((e) => ({
   slug: e.slug,
   name: e.name,
+  nameEs: exerciseNamesEs[e.slug] || e.name,
+  aliasesEs: exerciseAliasesEs[e.slug] || [],
   type: e.exerciseType || 'weight_reps',
   equipment: e.equipment || '',
   muscle: e.primaryMuscle || '',
@@ -220,13 +224,13 @@ function catalogView() {
 }
 
 function filtered() {
-  const q = ui.q.trim().toLowerCase();
+  const q = normalizeSearch(ui.q.trim());
   return EX.filter((e) => {
     if (ui.muscle && e.muscle !== ui.muscle && !e.secondary.includes(ui.muscle)) return false;
     if (ui.equipment && e.equipment !== ui.equipment) return false;
     if (ui.hideStretch && e.stretch) return false;
     if (!q) return true;
-    const hay = `${e.name} ${e.muscle} ${tr('muscle', e.muscle)} ${e.equipment} ${tr('equipment', e.equipment)}`.toLowerCase();
+    const hay = normalizeSearch(`${e.name} ${e.nameEs} ${e.aliasesEs.join(' ')} ${e.muscle} ${tr('muscle', e.muscle)} ${e.equipment} ${tr('equipment', e.equipment)}`);
     return q.split(/\s+/).every((w) => hay.includes(w));
   });
 }

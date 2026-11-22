@@ -15,7 +15,9 @@ npm run build    # genera dist/
 
 ## Qué hace
 
-- **Ejercicios**: búsqueda por texto, filtro por músculo y equipamiento, ocultar estiramientos.
+- **Ejercicios**: búsqueda por nombres en español e inglés y sinónimos habituales, sin distinguir
+  mayúsculas ni tildes; filtro por músculo y equipamiento, ocultar estiramientos.
+  Los nombres visibles se mantienen en inglés; las traducciones están en `src/exercises-es.js`.
   Pasa el cursor por una tarjeta (o abre el detalle) para ver la animación de los 3 fotogramas.
 - **Entreno**: añade ejercicios, anota peso y repeticiones por serie, marca cada serie como hecha
   (arranca el temporizador de descanso: 60/90/120/180 s, con +/−15 s). Las series se rellenan con lo que
