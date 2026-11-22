@@ -69,7 +69,10 @@ h2 { font-size: 18px; margin: 0; }
 
 /* Filtros */
 .filters { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 8px; }
-@media (min-width: 640px) { .filters { grid-template-columns: 2fr 1fr 1fr auto; } }
+.search-controls { display: flex; gap: 8px; min-width: 0; }
+.search-controls input[type=search] { flex: 1; min-width: 0; }
+.search-controls .btn { flex: none; white-space: nowrap; }
+@media (min-width: 640px) { .filters { grid-template-columns: 1fr 1fr auto; } .search-controls { grid-column: 1 / -1; } }
 .filters input[type=search], .filters select {
   width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
 }

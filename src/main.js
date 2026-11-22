@@ -207,7 +207,10 @@ function catalogView() {
   return `
     <h1>Ejercicios</h1>
     <div class="filters">
-      <input type="search" id="q" placeholder="Buscar ejercicio…" value="${esc(ui.q)}" autocomplete="off" />
+      <div class="search-controls">
+        <input type="search" id="q" placeholder="Buscar ejercicio…" value="${esc(ui.q)}" autocomplete="off" />
+        <button type="button" class="btn" data-act="clear-filters">Limpiar filtros</button>
+      </div>
       <select id="f-muscle"><option value="">Todos los músculos</option>
         ${MUSCLES.map((m) => `<option value="${esc(m)}" ${ui.muscle === m ? 'selected' : ''}>${esc(tr('muscle', m))}</option>`).join('')}
       </select>
@@ -509,6 +512,11 @@ document.addEventListener('click', (ev) => {
     case 'noop': return;
     case 'tab': ui.tab = d.id; render(); window.scrollTo(0, 0); return;
     case 'go-catalog': ui.tab = 'catalog'; render(); return;
+    case 'clear-filters':
+      Object.assign(ui, { q: '', muscle: '', equipment: '', hideStretch: false });
+      renderView();
+      document.getElementById('q').focus();
+      return;
     case 'open': ui.modal = d.slug; renderModal(); return;
     case 'close': ui.modal = null; renderModal(); return;
     case 'add': addExercise(d.slug); renderModal(); return;
