@@ -131,6 +131,23 @@ h2 { font-size: 18px; margin: 0; }
 .x:hover { color: var(--danger); }
 .empty { text-align: center; padding: 40px 16px; color: var(--muted); }
 
+/* Rutinas favoritas */
+.routine-actions { margin-bottom: 16px; }
+.routine-card h2, .routine-card li { overflow-wrap: anywhere; }
+.routine-card ol { padding-left: 24px; }
+.routine-card li { margin-bottom: 8px; }
+.routine-form { margin-top: 16px; }
+.routine-form label { display: block; margin-bottom: 6px; font-weight: 600; }
+.routine-form input {
+  width: 100%; min-width: 0; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px 12px;
+}
+.routine-form .error:empty { display: none; }
+@media (min-width: 481px) and (max-width: 700px) {
+  .top .wrap { flex-wrap: wrap; }
+  nav.tabs { max-width: 100%; }
+}
+
 /* Historial */
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
@@ -211,7 +228,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
 @media (min-width: 640px) { .profile-fields { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 480px) {
   .top .wrap { flex-wrap: wrap; }
-  nav.tabs { width: 100%; justify-content: center; }
-  nav.tabs button { padding: 8px 10px; font-size: 14px; }
+  nav.tabs { width: 100%; overflow-x: auto; }
+  nav.tabs button { flex: none; padding: 8px 10px; font-size: 14px; }
   .auth-card { margin-top: 24px; padding: 18px; }
 }

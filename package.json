@@ -11,7 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
-    "check": "node --check src/main.js && node --check src/account.js && node --check src/store.js && node --check src/cloud-store.js && node --check src/supabase.js && node --check src/profile.js && node --check src/profile-ui.js && node --check src/exercises-es.js"
+    "check": "node --check src/main.js && node --check src/account.js && node --check src/store.js && node --check src/cloud-store.js && node --check src/supabase.js && node --check src/profile.js && node --check src/profile-ui.js && node --check src/exercises-es.js && node --check src/routines.js"
   },
   "dependencies": {
     "@bryllim/workout-guide": "1.0.0",

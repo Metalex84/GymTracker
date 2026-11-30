@@ -22,6 +22,13 @@ npm run build    # genera dist/
 - **Entreno**: añade ejercicios, anota peso y repeticiones por serie, marca cada serie como hecha
   (arranca el temporizador de descanso: 60/90/120/180 s, con +/−15 s). Las series se rellenan con lo que
   hiciste la última vez.
+- **Rutinas favoritas**: agrupa ejercicios en un entreno y pulsa «Guardar como rutina», aunque aún
+  no hayas hecho ninguna serie. También puedes guardar una sesión terminada desde **Progreso**.
+  Ponle un nombre y encontrarás la plantilla en **Rutinas**, con el orden de ejercicios, series,
+  pesos y repeticiones. Desde allí puedes cargarla completa en un nuevo entreno, renombrarla o
+  eliminarla. Cada carga crea una sesión independiente con todas las series sin marcar; modificarla
+  no cambia la rutina original. Si ya hay un entreno en curso, se pide confirmación antes de
+  reemplazarlo. Para guardar una versión modificada, vuelve a usar «Guardar como rutina».
 - **Progreso**: historial de entrenos, volumen total y gráfica de evolución por ejercicio
   (1RM estimado con la fórmula de Epley en ejercicios con peso; máximo de repeticiones en los demás).
 - **Perfil**: nombre, fecha de nacimiento opcional y foto con vista previa y opción de quitarla.
@@ -34,6 +41,8 @@ La pantalla inicial permite iniciar sesión o continuar sin cuenta. Sin cuenta, 
 PostgreSQL guarda historial, entreno en curso y preferencias por usuario. No hace falta un servidor propio.
 El perfil y la foto reducida se guardan en ese mismo estado privado por usuario (JSONB);
 no necesitan un bucket público ni una migración adicional. En modo local permanecen en el navegador.
+Las rutinas favoritas también se guardan en ese estado: localmente sin cuenta o sincronizadas con
+la cuenta, sin migraciones adicionales. Los datos anteriores siguen siendo compatibles.
 El perfil no modifica el correo ni los datos del proveedor de acceso. Importar entrenos locales
 conserva el perfil y las preferencias de la cuenta.
 
@@ -82,7 +91,8 @@ El evento de recuperación muestra un formulario para establecer la nueva contra
 - Al iniciar sesión se carga la nube antes de permitir editar; si la carga falla, puedes reintentar.
   Los cambios de una cuenta nunca se copian automáticamente al invitado ni a otra cuenta.
 - Si ya había progreso local, «Importar» pide confirmación, añade entrenos cuyos IDs no estén ya en
-  la nube y conserva las preferencias y el entreno remoto en curso. Si no hay entreno remoto en curso,
+  la nube, incorpora las rutinas locales cuyos IDs no existan y conserva las preferencias, las
+  rutinas existentes y el entreno remoto en curso. Si no hay entreno remoto en curso,
   importa el local. El original local no se borra; se puede seguir usando sin cuenta.
 - Los fallos de red conservan los cambios pendientes en esa cuenta. Se reintentan al volver la conexión,
   manualmente o al volver a entrar. Si el navegador bloquea el almacenamiento, se muestra un aviso.
@@ -127,6 +137,7 @@ src/main.js        # catálogo, vistas, lógica de entreno, gráfica y temporiza
 src/account.js     # pantalla de acceso y ciclo de sesión
 src/supabase.js    # cliente con configuración pública
 src/store.js       # persistencia local, cachés por cuenta e importación
+src/routines.js    # normalización y copias independientes de rutinas favoritas
 src/cloud-store.js # sincronización serial y control de revisiones
 src/style.css
 supabase/migrations/

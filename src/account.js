@@ -212,7 +212,7 @@ export function createAccountUI({ replaceState, render, getState }, { client = c
       void cloud.connect(user.id, { discardPending: true });
     } else if (act === 'dismiss-import') { importDismissed = true; refresh(); }
     else if (act === 'import' && user && sync.ready && !locked()) {
-      if (!confirm('¿Importar el historial local a esta cuenta? No se duplicarán IDs existentes. Se conservarán las preferencias y el entreno en curso de la nube si lo hay. El original local no se borrará.')) return;
+      if (!confirm('¿Importar el historial y las rutinas locales a esta cuenta? No se duplicarán IDs existentes. Se conservarán las preferencias, las rutinas y el entreno en curso de la nube si lo hay. El original local no se borrará.')) return;
       const merged = mergeLocal(getState(), load());
       replaceState(merged);
       cloud.save(merged);

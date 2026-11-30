@@ -179,3 +179,26 @@ test('repositorio filtra por usuario/revisión y trata colisiones como conflicto
   response = { data: null, error: { code: '23505' } };
   await assert.rejects(repo.write('a', defaults(), null), ConflictError);
 });
+
+test('sincroniza rutinas completas, conserva copias y las aísla entre cuentas', async () => {
+  const routine = { id: 'r1', name: 'Torso', exercises: [{ slug: 'bench-press', sets: [{ w: '40', r: '8' }] }] };
+  const writes = [];
+  const ctx = setup({
+    read: async (id) => id === 'a' ? { state: { ...defaults(), routines: [routine] }, revision: 1 } : null,
+    write: async (id, data) => { writes.push({ id, data }); return 2; },
+  });
+  await ctx.store.connect('a');
+  assert.deepEqual(ctx.latest().state.routines, [routine]);
+  const updated = ctx.latest().state;
+  updated.routines[0].name = 'Torso favorito';
+  ctx.store.save(updated);
+  updated.routines[0].exercises[0].sets[0].w = '999';
+  await ctx.store.flush();
+  assert.equal(writes[0].data.routines[0].name, 'Torso favorito');
+  assert.equal(writes[0].data.routines[0].exercises[0].sets[0].w, '40');
+  assert.equal(ctx.cache.get('a').state.routines[0].name, 'Torso favorito');
+  await ctx.store.connect('b');
+  assert.deepEqual(ctx.latest().state.routines, []);
+  assert.equal(routine.name, 'Torso');
+  ctx.store.disconnect();
+});

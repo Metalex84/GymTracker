@@ -5,6 +5,7 @@ import { defaults, save } from './store.js';
 import { createAccountUI } from './account.js';
 import { bindProfileUI, profileView } from './profile-ui.js';
 import { exerciseNamesEs, exerciseAliasesEs } from './exercises-es.js';
+import { copyRoutineExercises, routineName, ROUTINE_NAME_MAX } from './routines.js';
 
 /* ------------------------------------------------------------------ */
 /* Datos del catálogo                                                  */
@@ -60,7 +61,7 @@ const usesWeight = (type) => fieldsFor(type).some((f) => f.k === 'w') && String(
 
 const S = defaults();
 let account;
-const ui = { tab: 'catalog', q: '', muscle: '', equipment: '', hideStretch: false, modal: null, progress: '', timer: null };
+const ui = { tab: 'catalog', q: '', muscle: '', equipment: '', hideStretch: false, modal: null, routineEditor: null, progress: '', timer: null };
 
 const persist = () => {
   if (account.isGuest) {
@@ -89,6 +90,33 @@ function lastSession(slug) {
     if (ex && ex.sets.length) return { date: w.date, sets: ex.sets };
   }
   return null;
+}
+
+/* ---------- Rutinas favoritas ---------- */
+
+function routinesView() {
+  return `
+    <h1>Rutinas favoritas</h1>
+    <p class="muted">Guarda tus combinaciones de ejercicios y carga todas sus series en un nuevo entreno.</p>
+    <div class="row routine-actions">
+      <button class="btn primary" data-act="go-catalog">Elegir ejercicios para una rutina</button>
+      ${S.workout?.exercises.length ? '<button class="btn" data-act="save-routine">Guardar entreno actual como rutina</button>' : ''}
+    </div>
+    ${S.routines.length ? S.routines.map((r) => `
+      <section class="panel routine-card">
+        <h2>${esc(r.name)}</h2>
+        <p class="muted small">${r.exercises.length} ejercicio${r.exercises.length === 1 ? '' : 's'} · ${r.exercises.reduce((n, e) => n + e.sets.length, 0)} series</p>
+        <ol>${r.exercises.map((e) => {
+          const ex = bySlug.get(e.slug);
+          return `<li><b>${esc(ex ? ex.name : e.slug)}</b> <span class="muted small">· ${e.sets.length} series</span>
+            <div class="muted small">${e.sets.map((s) => ex ? setText(ex, s) : `${esc(s.w)}×${esc(s.r)}`).join(' · ')}</div></li>`;
+        }).join('')}</ol>
+        <div class="row">
+          <button class="btn primary" data-act="load-routine" data-id="${esc(r.id)}">Cargar en nuevo entreno</button>
+          <button class="btn" data-act="rename-routine" data-id="${esc(r.id)}">Renombrar</button>
+          <button class="btn ghost danger" data-act="delete-routine" data-id="${esc(r.id)}">Eliminar</button>
+        </div>
+      </section>`).join('') : `<div class="panel empty">Todavía no tienes rutinas favoritas.<br/>Añade ejercicios al entreno y pulsa «Guardar como rutina», o guarda una sesión desde Progreso. No necesitas marcar series como hechas.</div>`}`;
 }
 
 function startWorkout() {
@@ -139,6 +167,41 @@ function finishWorkout() {
   render();
 }
 
+function openRoutineEditor(mode, id) {
+  const source = mode === 'rename' ? S.routines.find((r) => r.id === id)
+    : mode === 'history' ? S.history.find((w) => w.id === id) : S.workout;
+  if (!source) return;
+  if (mode !== 'rename' && (!source.exercises.length || source.exercises.some((e) => !e.sets.length))) {
+    toast('Añade ejercicios y al menos una serie por ejercicio');
+    return;
+  }
+  ui.modal = null;
+  ui.routineEditor = { mode, id };
+  renderModal();
+  document.getElementById('routine-name')?.focus();
+}
+
+function loadRoutine(id) {
+  const routine = S.routines.find((r) => r.id === id);
+  if (!routine) return;
+  if (routine.exercises.some((e) => !bySlug.has(e.slug))) {
+    toast('La rutina contiene ejercicios no disponibles en el catálogo');
+    return;
+  }
+  if (S.workout && !confirm('¿Reemplazar el entreno en curso por esta rutina? Se perderá lo anotado en la sesión actual.')) return;
+  S.workout = {
+    id: uid(), startedAt: Date.now(),
+    exercises: copyRoutineExercises(routine.exercises).map((e) => ({
+      ...e, sets: e.sets.map((s) => ({ ...s, done: false })),
+    })),
+  };
+  ui.timer = null;
+  const saved = persist();
+  ui.tab = 'workout';
+  render();
+  if (saved) toast('Rutina cargada en un nuevo entreno');
+}
+
 /** Serie temporal de progreso para un ejercicio, de más antiguo a más reciente. */
 function progressFor(slug) {
   const ex = bySlug.get(slug);
@@ -184,6 +247,7 @@ function renderTabs() {
   const tabs = [
     ['catalog', 'Ejercicios', 0],
     ['workout', 'Entreno', count],
+    ['routines', 'Rutinas', 0],
     ['history', 'Progreso', 0],
     ['profile', 'Perfil', 0],
   ];
@@ -196,6 +260,7 @@ function renderView() {
   const el = document.getElementById('view');
   if (ui.tab === 'catalog') el.innerHTML = catalogView();
   else if (ui.tab === 'workout') el.innerHTML = workoutView();
+  else if (ui.tab === 'routines') el.innerHTML = routinesView();
   else if (ui.tab === 'profile') el.innerHTML = profileView(S, account.isGuest);
   else el.innerHTML = historyView();
   if (ui.tab === 'catalog') renderGrid();
@@ -268,6 +333,25 @@ function creditHtml() {
 function renderModal() {
   const root = document.getElementById('modal-root');
   if (!root) return;
+  if (ui.routineEditor) {
+    const { mode, id } = ui.routineEditor;
+    const routine = mode === 'rename' && S.routines.find((r) => r.id === id);
+    root.innerHTML = `
+      <div class="backdrop" data-act="close"><div class="modal" data-act="noop" role="dialog" aria-modal="true" aria-labelledby="routine-title">
+        <h2 id="routine-title">${mode === 'rename' ? 'Renombrar rutina' : 'Guardar como rutina favorita'}</h2>
+        <p class="muted small">Conserva los ejercicios, su orden y las series con sus pesos y repeticiones, sin marcarlas como hechas.</p>
+        <form id="routine-form" class="routine-form">
+          <label for="routine-name">Nombre de la rutina</label>
+          <input id="routine-name" name="name" required maxlength="${ROUTINE_NAME_MAX}" autocomplete="off" placeholder="Por ejemplo: Pecho y tríceps" value="${esc(routine ? routine.name : '')}" />
+          <p id="routine-error" class="error small" role="alert"></p>
+          <div class="row">
+            <button class="btn primary" type="submit">Guardar rutina</button>
+            <button class="btn" type="button" data-act="close">Cancelar</button>
+          </div>
+        </form>
+      </div></div>`;
+    return;
+  }
   const e = ui.modal && bySlug.get(ui.modal);
   if (!e) {
     root.innerHTML = '';
@@ -309,6 +393,7 @@ function workoutView() {
       <div class="panel empty">
         <p>${w ? 'Aún no has añadido ejercicios.' : 'No hay ningún entreno en curso.'}</p>
         <button class="btn primary" data-act="go-catalog">Elegir ejercicios</button>
+        <button class="btn" data-act="go-routines">Cargar rutina favorita</button>
       </div>${restPrefHtml()}`;
   }
   return `
@@ -316,6 +401,8 @@ function workoutView() {
     ${w.exercises.map((we, ei) => exerciseCard(we, ei)).join('')}
     <div class="row">
       <button class="btn" data-act="go-catalog">+ Añadir ejercicio</button>
+      <button class="btn" data-act="save-routine">Guardar como rutina</button>
+      <button class="btn" data-act="go-routines">Cargar rutina</button>
       <span class="spacer"></span>
       <button class="btn danger" data-act="discard">Descartar</button>
       <button class="btn primary" data-act="finish">Terminar entreno</button>
@@ -396,7 +483,9 @@ function historyView() {
           return `<div class="hist-item">
           <div class="row"><b>${new Date(w.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b>
             <span class="muted small">${Math.max(1, Math.round(w.duration / 60000))} min · ${fmt(vol)} kg de volumen</span>
-            <span class="spacer"></span><button class="btn sm ghost danger" data-act="del-workout" data-id="${esc(w.id)}">Borrar</button></div>
+            <span class="spacer"></span>
+            <button class="btn sm" data-act="save-history-routine" data-id="${esc(w.id)}">Guardar como rutina</button>
+            <button class="btn sm ghost danger" data-act="del-workout" data-id="${esc(w.id)}">Borrar</button></div>
           <ul>${w.exercises.map((e) => { const ex = bySlug.get(e.slug); return `<li>${esc(ex ? ex.name : e.slug)}: ${e.sets.map((s) => (ex ? setText(ex, s) : `${s.w}×${s.r}`)).join(', ')}</li>`; }).join('')}</ul>
         </div>`;
         })
@@ -512,13 +601,24 @@ document.addEventListener('click', (ev) => {
     case 'noop': return;
     case 'tab': ui.tab = d.id; render(); window.scrollTo(0, 0); return;
     case 'go-catalog': ui.tab = 'catalog'; render(); return;
+    case 'go-routines': ui.tab = 'routines'; render(); return;
+    case 'save-routine': openRoutineEditor('workout'); return;
+    case 'save-history-routine': openRoutineEditor('history', d.id); return;
+    case 'rename-routine': openRoutineEditor('rename', d.id); return;
+    case 'load-routine': loadRoutine(d.id); return;
+    case 'delete-routine':
+      if (S.routines.some((r) => r.id === d.id) && confirm('¿Eliminar esta rutina favorita? No se borrarán los entrenamientos ni el historial.')) {
+        S.routines = S.routines.filter((r) => r.id !== d.id);
+        persist(); renderView();
+      }
+      return;
     case 'clear-filters':
       Object.assign(ui, { q: '', muscle: '', equipment: '', hideStretch: false });
       renderView();
       document.getElementById('q').focus();
       return;
     case 'open': ui.modal = d.slug; renderModal(); return;
-    case 'close': ui.modal = null; renderModal(); return;
+    case 'close': ui.modal = null; ui.routineEditor = null; renderModal(); return;
     case 'add': addExercise(d.slug); renderModal(); return;
     case 'add-set': {
       const sets = S.workout.exercises[ei].sets;
@@ -552,6 +652,34 @@ document.addEventListener('click', (ev) => {
   }
 });
 
+document.addEventListener('submit', (ev) => {
+  if (ev.target.id !== 'routine-form') return;
+  ev.preventDefault();
+  if (!account.allowed() || account.locked() || !ui.routineEditor) return;
+  const name = routineName(document.getElementById('routine-name').value);
+  if (!name) {
+    document.getElementById('routine-error').textContent = 'Escribe un nombre para la rutina.';
+    document.getElementById('routine-name').focus();
+    return;
+  }
+  const { mode, id } = ui.routineEditor;
+  if (mode === 'rename') {
+    const routine = S.routines.find((r) => r.id === id);
+    if (!routine) return;
+    routine.name = name;
+  } else {
+    const source = mode === 'history' ? S.history.find((w) => w.id === id) : S.workout;
+    const exercises = copyRoutineExercises(source?.exercises);
+    if (!exercises.length) return;
+    S.routines.unshift({ id: uid(), name, exercises });
+  }
+  const saved = persist();
+  ui.routineEditor = null;
+  ui.tab = 'routines';
+  render();
+  if (saved) toast(mode === 'rename' ? 'Rutina renombrada' : 'Rutina favorita guardada');
+});
+
 document.addEventListener('input', (ev) => {
   if (!account.allowed() || account.locked()) return;
   const t = ev.target;
@@ -572,7 +700,15 @@ document.addEventListener('change', (ev) => {
 });
 
 document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && ui.modal) { ui.modal = null; renderModal(); }
+  if (ev.key === 'Escape' && (ui.modal || ui.routineEditor)) {
+    ui.modal = null; ui.routineEditor = null; renderModal();
+  }
+  if (ev.key === 'Tab' && ui.routineEditor) {
+    const controls = [...document.querySelectorAll('#routine-form input, #routine-form button')];
+    const first = controls[0], last = controls[controls.length - 1];
+    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+  }
 });
 
 /* Animación de los fotogramas (solo la tarjeta bajo el cursor y las ilustraciones grandes) */
@@ -600,6 +736,7 @@ account = createAccountUI({
   replaceState(state) {
     Object.assign(S, state);
     ui.modal = null;
+    ui.routineEditor = null;
     ui.timer = null;
     ui.progress = '';
   },
