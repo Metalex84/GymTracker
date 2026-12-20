@@ -22,6 +22,11 @@ npm run build    # genera dist/
 - **Entreno**: añade ejercicios, anota peso y repeticiones por serie, marca cada serie como hecha
   (arranca el temporizador de descanso: 60/90/120/180 s, con +/−15 s). Las series se rellenan con lo que
   hiciste la última vez.
+- **Repetir último entrenamiento**: disponible en **Entreno** y **Progreso** cuando hay historial.
+  Crea una sesión nueva con los ejercicios de la última sesión completada, en el mismo orden,
+  con sus series, pesos y repeticiones, todas sin marcar. Cada ejercicio muestra los valores y
+  la fecha anteriores como referencia. Si ya hay un entreno en curso, pide confirmación antes
+  de reemplazarlo. Editar o terminar la copia no modifica la sesión original ni el historial previo.
 - **Rutinas favoritas**: agrupa ejercicios en un entreno y pulsa «Guardar como rutina», aunque aún
   no hayas hecho ninguna serie. También puedes guardar una sesión terminada desde **Progreso**.
   Ponle un nombre y encontrarás la plantilla en **Rutinas**, con el orden de ejercicios, series,

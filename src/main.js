@@ -167,6 +167,31 @@ function finishWorkout() {
   render();
 }
 
+function repeatLastWorkout() {
+  const last = S.history[0];
+  if (!last?.exercises.length) {
+    toast('Todavía no has guardado ningún entreno');
+    return;
+  }
+  if (last.exercises.some((e) => !bySlug.has(e.slug))) {
+    toast('El último entreno contiene ejercicios no disponibles en el catálogo');
+    return;
+  }
+  if (S.workout && !confirm('¿Reemplazar el entreno en curso por el último entrenamiento? Se perderá lo anotado en la sesión actual.')) return;
+  S.workout = {
+    id: uid(), startedAt: Date.now(),
+    exercises: last.exercises.map((e) => ({
+      slug: e.slug,
+      sets: e.sets.map((s) => ({ w: s.w ?? '', r: s.r ?? '', done: false })),
+    })),
+  };
+  ui.timer = null;
+  const saved = persist();
+  ui.tab = 'workout';
+  render();
+  if (saved) toast('Último entrenamiento cargado');
+}
+
 function openRoutineEditor(mode, id) {
   const source = mode === 'rename' ? S.routines.find((r) => r.id === id)
     : mode === 'history' ? S.history.find((w) => w.id === id) : S.workout;
@@ -385,6 +410,10 @@ function setText(e, s) {
 
 /* ---------- Entreno en curso ---------- */
 
+function repeatLastWorkoutButton() {
+  return `<button class="btn" data-act="repeat-last-workout" ${S.history.length ? '' : 'disabled'}>Repetir último entrenamiento</button>`;
+}
+
 function workoutView() {
   const w = S.workout;
   if (!w || !w.exercises.length) {
@@ -394,6 +423,7 @@ function workoutView() {
         <p>${w ? 'Aún no has añadido ejercicios.' : 'No hay ningún entreno en curso.'}</p>
         <button class="btn primary" data-act="go-catalog">Elegir ejercicios</button>
         <button class="btn" data-act="go-routines">Cargar rutina favorita</button>
+        ${repeatLastWorkoutButton()}
       </div>${restPrefHtml()}`;
   }
   return `
@@ -403,6 +433,7 @@ function workoutView() {
       <button class="btn" data-act="go-catalog">+ Añadir ejercicio</button>
       <button class="btn" data-act="save-routine">Guardar como rutina</button>
       <button class="btn" data-act="go-routines">Cargar rutina</button>
+      ${repeatLastWorkoutButton()}
       <span class="spacer"></span>
       <button class="btn danger" data-act="discard">Descartar</button>
       <button class="btn primary" data-act="finish">Terminar entreno</button>
@@ -426,7 +457,7 @@ function exerciseCard(we, ei) {
       <img class="thumb anim" data-slug="${esc(e.slug)}" alt="" src="${esc(frameUrl(e.slug, 1))}" />
       <div><h2>${esc(e.name)}</h2>
         <div class="muted small">${esc(tr('muscle', e.muscle))} · ${esc(tr('equipment', e.equipment))}</div>
-        ${last ? `<div class="muted small">Última vez: ${last.sets.map((s) => setText(e, s)).join(' · ')}</div>` : ''}
+        ${last ? `<div class="muted small">Última vez (${new Date(last.date).toLocaleDateString('es-ES')}): ${last.sets.map((s) => setText(e, s)).join(' · ')}</div>` : ''}
       </div>
     </div>
     <table class="sets"><thead><tr><th></th>${fields.map((f) => `<th>${f.label}</th>`).join('')}<th></th></tr></thead><tbody>
@@ -452,7 +483,7 @@ function exerciseCard(we, ei) {
 
 function historyView() {
   if (!S.history.length) {
-    return `<h1>Progreso</h1><div class="panel empty">Todavía no has guardado ningún entreno.<br/>Cuando termines uno, aquí verás tu evolución.</div>`;
+    return `<h1>Progreso</h1><div class="panel empty">Todavía no has guardado ningún entreno.<br/>Cuando termines uno, aquí verás tu evolución.</div>${repeatLastWorkoutButton()}`;
   }
   const totalVol = S.history.reduce((a, w) => a + w.exercises.reduce((b, e) => b + volumeOf(e.sets), 0), 0);
   const slugs = [...new Set(S.history.flatMap((w) => w.exercises.map((e) => e.slug)))].filter((s) => bySlug.has(s));
@@ -463,6 +494,7 @@ function historyView() {
 
   return `
     <h1>Progreso</h1>
+    <div class="row">${repeatLastWorkoutButton()}</div>
     <div class="stats">
       <div class="stat"><span class="muted small">Entrenos</span><b>${S.history.length}</b></div>
       <div class="stat"><span class="muted small">Volumen total</span><b>${fmt(totalVol / 1000)} t</b></div>
@@ -606,6 +638,7 @@ document.addEventListener('click', (ev) => {
     case 'save-history-routine': openRoutineEditor('history', d.id); return;
     case 'rename-routine': openRoutineEditor('rename', d.id); return;
     case 'load-routine': loadRoutine(d.id); return;
+    case 'repeat-last-workout': repeatLastWorkout(); return;
     case 'delete-routine':
       if (S.routines.some((r) => r.id === d.id) && confirm('¿Eliminar esta rutina favorita? No se borrarán los entrenamientos ni el historial.')) {
         S.routines = S.routines.filter((r) => r.id !== d.id);
