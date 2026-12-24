@@ -61,7 +61,7 @@ const usesWeight = (type) => fieldsFor(type).some((f) => f.k === 'w') && String(
 
 const S = defaults();
 let account;
-const ui = { tab: 'catalog', q: '', muscle: '', includeSecondary: false, equipment: '', hideStretch: false, modal: null, routineEditor: null, progress: '', timer: null };
+const ui = { tab: 'catalog', q: '', muscle: '', includeSecondary: false, equipment: '', hideStretch: false, modal: null, routineEditor: null, shareEditor: null, progress: '', timer: null };
 
 const persist = () => {
   if (account.isGuest) {
@@ -114,6 +114,7 @@ function routinesView() {
         <div class="row">
           <button class="btn primary" data-act="load-routine" data-id="${esc(r.id)}">Cargar en nuevo entreno</button>
           <button class="btn" data-act="rename-routine" data-id="${esc(r.id)}">Renombrar</button>
+          ${account.canShare ? `<button class="btn" data-act="share-routine" data-id="${esc(r.id)}">Compartir por correo</button>` : ''}
           <button class="btn ghost danger" data-act="delete-routine" data-id="${esc(r.id)}">Eliminar</button>
         </div>
       </section>`).join('') : `<div class="panel empty">Todavía no tienes rutinas favoritas.<br/>Añade ejercicios al entreno y pulsa «Guardar como rutina», o guarda una sesión desde Progreso. No necesitas marcar series como hechas.</div>`}`;
@@ -359,6 +360,36 @@ function creditHtml() {
 function renderModal() {
   const root = document.getElementById('modal-root');
   if (!root) return;
+  if (ui.shareEditor) {
+    const routine = S.routines.find((r) => r.id === ui.shareEditor.id);
+    const { busy, result } = ui.shareEditor;
+    const off = busy ? 'disabled' : '';
+    root.innerHTML = `
+      <div class="backdrop" data-act="close"><div class="modal" data-act="noop" role="dialog" aria-modal="true" aria-labelledby="share-title">
+        <h2 id="share-title">Compartir «${esc(routine?.name)}»</h2>
+        ${result ? `
+          <p class="small" role="status">Enlace creado para <b>${esc(result.email)}</b>. Ábrelo en tu programa de correo y envíalo.</p>
+          <div class="row">
+            <a id="share-mailto" class="btn primary" href="${esc(result.mailto)}" data-act="noop">Abrir en mi correo</a>
+            <button class="btn" type="button" data-act="copy-share-link">Copiar enlace</button>
+            <button class="btn ghost" type="button" data-act="close">Cerrar</button>
+          </div>
+          <input id="share-link" class="share-link" readonly value="${esc(result.link)}" aria-label="Enlace de importación" />
+          <p class="muted small">Al abrir el enlace con la cuenta de ese correo, la rutina se guarda en sus favoritas. Caduca en 30 días.</p>`
+        : `
+          <p class="muted small">Se creará un enlace y se abrirá tu programa de correo con el mensaje ya escrito. Al abrirlo con su cuenta, la rutina se guardará en sus favoritas; si no tiene cuenta, podrá registrarse con ese correo. Recibe una copia: tus cambios posteriores no le afectarán.</p>
+          <form id="share-form" class="routine-form">
+            <label for="share-email">Correo del destinatario</label>
+            <input id="share-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="nombre@ejemplo.com" ${off} />
+            <p id="share-error" class="error small" role="alert"></p>
+            <div class="row">
+              <button class="btn primary" type="submit" ${off}>${busy ? 'Creando enlace…' : 'Crear enlace y abrir correo'}</button>
+              <button class="btn" type="button" data-act="close" ${off}>Cancelar</button>
+            </div>
+          </form>`}
+      </div></div>`;
+    return;
+  }
   if (ui.routineEditor) {
     const { mode, id } = ui.routineEditor;
     const routine = mode === 'rename' && S.routines.find((r) => r.id === id);
@@ -639,6 +670,21 @@ document.addEventListener('click', (ev) => {
     case 'save-history-routine': openRoutineEditor('history', d.id); return;
     case 'rename-routine': openRoutineEditor('rename', d.id); return;
     case 'load-routine': loadRoutine(d.id); return;
+    case 'copy-share-link': {
+      const link = ui.shareEditor?.result?.link;
+      if (!link) return;
+      const done = () => toast('Enlace copiado');
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(done, () => document.getElementById('share-link')?.select());
+      else document.getElementById('share-link')?.select();
+      return;
+    }
+    case 'share-routine':
+      if (account.canShare && S.routines.some((r) => r.id === d.id)) {
+        ui.shareEditor = { id: d.id, busy: false };
+        renderModal();
+        document.getElementById('share-email')?.focus();
+      }
+      return;
     case 'repeat-last-workout': repeatLastWorkout(); return;
     case 'delete-routine':
       if (S.routines.some((r) => r.id === d.id) && confirm('¿Eliminar esta rutina favorita? No se borrarán los entrenamientos ni el historial.')) {
@@ -652,7 +698,9 @@ document.addEventListener('click', (ev) => {
       document.getElementById('q').focus();
       return;
     case 'open': ui.modal = d.slug; renderModal(); return;
-    case 'close': ui.modal = null; ui.routineEditor = null; renderModal(); return;
+    case 'close':
+      if (ui.shareEditor?.busy) return;
+      ui.modal = null; ui.routineEditor = null; ui.shareEditor = null; renderModal(); return;
     case 'add': addExercise(d.slug); renderModal(); return;
     case 'add-set': {
       const sets = S.workout.exercises[ei].sets;
@@ -684,6 +732,34 @@ document.addEventListener('click', (ev) => {
       }
       return;
   }
+});
+
+document.addEventListener('submit', async (ev) => {
+  if (ev.target.id !== 'share-form') return;
+  ev.preventDefault();
+  const editor = ui.shareEditor;
+  const routine = editor && S.routines.find((r) => r.id === editor.id);
+  if (!routine || editor.busy || !account.canShare) return;
+  const email = document.getElementById('share-email').value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    document.getElementById('share-error').textContent = 'Escribe un correo válido.';
+    return;
+  }
+  editor.busy = true;
+  renderModal();
+  const result = await account.shareRoutine(routine, email);
+  if (ui.shareEditor !== editor) return;
+  editor.busy = false;
+  if (result.ok) {
+    editor.result = { email, link: result.link, mailto: result.mailto };
+    renderModal();
+    // Abre el cliente de correo; si el navegador lo bloquea, queda el botón y el enlace copiable.
+    document.getElementById('share-mailto')?.click();
+    return;
+  }
+  renderModal();
+  document.getElementById('share-email').value = email;
+  document.getElementById('share-error').textContent = result.message;
 });
 
 document.addEventListener('submit', (ev) => {
@@ -735,8 +811,8 @@ document.addEventListener('change', (ev) => {
 });
 
 document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && (ui.modal || ui.routineEditor)) {
-    ui.modal = null; ui.routineEditor = null; renderModal();
+  if (ev.key === 'Escape' && (ui.modal || ui.routineEditor || (ui.shareEditor && !ui.shareEditor.busy))) {
+    ui.modal = null; ui.routineEditor = null; ui.shareEditor = null; renderModal();
   }
   if (ev.key === 'Tab' && ui.routineEditor) {
     const controls = [...document.querySelectorAll('#routine-form input, #routine-form button')];
@@ -772,6 +848,7 @@ account = createAccountUI({
     Object.assign(S, state);
     ui.modal = null;
     ui.routineEditor = null;
+    ui.shareEditor = null;
     ui.timer = null;
     ui.progress = '';
   },

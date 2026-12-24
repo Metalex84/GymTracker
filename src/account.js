@@ -2,6 +2,11 @@ import { supabase as configuredSupabase, redirectTo } from './supabase.js';
 import { createCloudStore, supabaseRepository } from './cloud-store.js';
 import { defaults, load, hasProgress, mergeLocal } from './store.js';
 import { normalizeProfile } from './profile.js';
+import { copyRoutineExercises } from './routines.js';
+import {
+  capturePendingImport, pendingImport, clearPendingImport, addSharedRoutine, claimErrorMessage, shareErrorMessage,
+  validEmail, importLink, mailtoLink,
+} from './share.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -34,7 +39,10 @@ export function createAccountUI({ replaceState, render, getState }, { client = c
   const cloud = supabase && createCloudStore(supabaseRepository(supabase), (next) => {
     const wasReady = sync.ready;
     sync = next;
-    if (!wasReady && next.ready) replaceState(next.state);
+    if (!wasReady && next.ready) {
+      replaceState(next.state);
+      setTimeout(() => { void claimPending(); }, 0);
+    }
     if (wasReady !== next.ready || next.status === 'loading' || next.status === 'conflict') render();
     else refresh();
   });
@@ -49,6 +57,57 @@ export function createAccountUI({ replaceState, render, getState }, { client = c
     if (el) el.innerHTML = html();
     const workspace = document.getElementById('workspace');
     if (workspace) workspace.inert = locked();
+  }
+
+  let claiming = false;
+  async function claimPending() {
+    const shareId = pendingImport();
+    if (!shareId || !user || !sync.ready || locked() || claiming) return;
+    const ownerId = user.id;
+    claiming = true;
+    try {
+      const { data, error } = await supabase.rpc('claim_shared_routine', { share_id: shareId });
+      if (user?.id !== ownerId) return;
+      if (error) {
+        const known = claimErrorMessage(error);
+        if (known) clearPendingImport();
+        announce(known || 'No se pudo importar la rutina compartida. Se reintentará al recargar.', true);
+        render();
+        return;
+      }
+      clearPendingImport();
+      const state = getState();
+      const added = addSharedRoutine(state, shareId, data);
+      if (!added) { announce('La rutina compartida no tiene ejercicios válidos.', true); render(); return; }
+      cloud.save(state);
+      announce(`Rutina «${added.name}» guardada en tus favoritas.`);
+      render();
+    } catch {
+      announce('No se pudo importar la rutina compartida. Se reintentará al recargar.', true);
+      render();
+    } finally {
+      claiming = false;
+    }
+  }
+
+  // Guarda una copia de la rutina y prepara el enlace mailto: para el cliente de correo del usuario.
+  async function shareRoutine(routine, rawEmail) {
+    if (!supabase || !user) return { ok: false, message: shareErrorMessage('not_authenticated') };
+    const email = String(rawEmail || '').trim().toLowerCase();
+    if (!validEmail(email)) return { ok: false, message: shareErrorMessage('invalid_email') };
+    if (email === user.email?.toLowerCase()) return { ok: false, message: shareErrorMessage('self_share') };
+    const copy = { name: routine?.name, exercises: copyRoutineExercises(routine?.exercises) };
+    if (!copy.name || !copy.exercises.length) return { ok: false, message: shareErrorMessage('invalid_routine') };
+    try {
+      const { data, error } = await supabase.from('shared_routines')
+        .insert({ recipient_email: email, routine: copy }).select('id').single();
+      if (error || !data?.id) return { ok: false, message: shareErrorMessage(error) };
+      const link = importLink(redirectTo(), data.id);
+      const sender = normalizeProfile(getState().profile).name || user.email || 'Un usuario de Gym Tracker';
+      return { ok: true, link, mailto: mailtoLink({ to: email, sender, routine: copy, link }) };
+    } catch (error) {
+      return { ok: false, message: shareErrorMessage(error) };
+    }
   }
 
   async function sessionChanged(event, session) {
@@ -80,7 +139,7 @@ export function createAccountUI({ replaceState, render, getState }, { client = c
     const notice = message ? `<p class="auth-message ${isError ? 'error' : ''}" role="${isError ? 'alert' : 'status'}">${esc(message)}</p>` : '';
     if (booting) return '<div class="panel empty" role="status">Comprobando sesión…</div>';
     if (guest) return `<section class="account-bar row">
-      <span class="small muted">Modo local · datos solo en este navegador</span><span class="spacer"></span>
+      <span class="small muted">Modo local · datos solo en este navegador${pendingImport() ? ' · inicia sesión para guardar la rutina compartida' : ''}</span><span class="spacer"></span>
       <button class="btn sm" data-account-act="login">Iniciar sesión</button></section>`;
     if (user && mode !== 'update') {
       const labels = {
@@ -110,9 +169,12 @@ export function createAccountUI({ replaceState, render, getState }, { client = c
           <button class="btn sm ghost" data-account-act="dismiss-import">Ahora no</button></div>` : ''}
         ${notice}</section>`;
     }
+    const shareNotice = pendingImport()
+      ? '<p class="auth-message" role="status">Te han compartido una rutina. Inicia sesión o regístrate con el correo en el que la recibiste y se guardará en tus favoritas.</p>' : '';
     const titles = { signin: 'Inicia sesión', signup: 'Crea tu cuenta', reset: 'Recupera tu contraseña', update: 'Nueva contraseña' };
     return `<section class="auth-card panel">
       <h1>${titles[mode]}</h1><p class="muted">Guarda tus entrenos y recupera tu progreso en otros dispositivos.</p>
+      ${shareNotice}
       ${!supabase ? '<p class="auth-message" role="status">Falta configurar Supabase. Define las variables de .env.local y ejecuta la migración SQL indicada en el README.</p>' : ''}
       <form id="auth-form">
         <fieldset ${!supabase || busy ? 'disabled' : ''}>
@@ -238,10 +300,12 @@ export function createAccountUI({ replaceState, render, getState }, { client = c
   });
 
   return {
-    allowed, locked, html,
+    allowed, locked, html, shareRoutine,
     get isGuest() { return guest; },
+    get canShare() { return !!supabase && !!user && sync.ready; },
     save: (state) => cloud?.save(state),
     start() {
+      capturePendingImport();
       const url = new URL(window.location.href);
       if (url.searchParams.has('error') || new URLSearchParams(url.hash.slice(1)).has('error')) {
         announce('El enlace de acceso no es válido, ha caducado o el proveedor ha rechazado la solicitud. Inténtalo de nuevo.', true);

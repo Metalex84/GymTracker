@@ -34,6 +34,11 @@ npm run build    # genera dist/
   eliminarla. Cada carga crea una sesión independiente con todas las series sin marcar; modificarla
   no cambia la rutina original. Si ya hay un entreno en curso, se pide confirmación antes de
   reemplazarlo. Para guardar una versión modificada, vuelve a usar «Guardar como rutina».
+- **Compartir rutinas**: con sesión iniciada, «Compartir por correo» en cada rutina crea un enlace y
+  abre tu programa de correo con el mensaje preparado para el destinatario (también puedes copiarlo). Al abrirlo con su cuenta, la rutina se guarda en sus favoritas como copia
+  independiente. Si no ha iniciado sesión, ve la pantalla de acceso/registro y la rutina se guarda al
+  entrar (incluso tras confirmar el registro por correo). El enlace solo vale para el correo
+  destinatario, caduca en 30 días y no puede usarse en otra cuenta. Límite: 10 envíos por hora.
 - **Progreso**: historial de entrenos, volumen total y gráfica de evolución por ejercicio
   (1RM estimado con la fórmula de Epley en ejercicios con peso; máximo de repeticiones en los demás).
 - **Perfil**: nombre, fecha de nacimiento opcional y foto con vista previa y opción de quitarla.
@@ -74,6 +79,15 @@ conserva el perfil y las preferencias de la cuenta.
 Si faltan las variables, la app explica la configuración y permite continuar en modo local.
 El registro, el enlace de confirmación y la recuperación de contraseña regresan a la raíz/base de la app.
 El evento de recuperación muestra un formulario para establecer la nueva contraseña.
+
+### Compartir rutinas por correo
+
+Ejecuta `supabase/migrations/202612240001_shared_routines.sql` en SQL Editor (una vez, tras la primera
+migración). Crea `shared_routines` con RLS, el límite de 10 enlaces por hora y la función
+`claim_shared_routine`. No hace falta servidor propio, Edge Functions ni proveedor de correo:
+la app guarda una copia de la rutina, genera el enlace `?import=<id>` y abre el programa de correo del
+usuario (`mailto:`) con el asunto y el mensaje ya escritos. El correo sale desde la cuenta del propio
+usuario. Si su navegador no tiene un programa de correo configurado, puede usar «Copiar enlace».
 
 ### Acceso con Google
 
@@ -123,6 +137,23 @@ npm run build
 Las pruebas cubren login, registro, Google, recuperación, cierre de sesión, aislamiento de cachés,
 importación, fallos de red, escrituras en vuelo y revisiones en conflicto.
 
+### Prueba end-to-end de compartir rutinas
+
+Requiere Docker y [Supabase CLI](https://supabase.com/docs/guides/cli). Levanta un Supabase local
+(aplica las migraciones automáticamente; no toca tu proyecto en la nube) y ejecuta la prueba:
+
+```bash
+supabase start -x studio,imgproxy,storage-api,realtime,logflare,vector,supavisor,postgres-meta,mailpit
+npm run test:e2e
+supabase stop   # al terminar
+```
+
+`tests/e2e/share-routine.e2e.test.js` usa la app compilada en jsdom. Alice inicia sesión, crea una rutina
+y la comparte. Se comprueba que no puede enviársela a sí misma y que el `mailto:` va dirigido a Bob con el enlace.
+Bob abre el enlace sin cuenta, se registra y la rutina aparece en sus favoritas y en su fila de la nube.
+Reabrir el enlace no la duplica, Carol no puede usarlo, nadie lee enlaces ajenos y un anónimo no
+puede reclamarlos. `npm test` no incluye esta prueba.
+
 Para validar las políticas **en una BD Supabase de desarrollo** después de la migración, ejecuta
 `supabase/tests/user_progress.test.sql` en SQL Editor con privilegios de administrador y pgTAP
 disponible. Sus 17 aserciones prueban acceso propio, denegación anónima, aislamiento entre dos cuentas
@@ -142,11 +173,15 @@ src/main.js        # catálogo, vistas, lógica de entreno, gráfica y temporiza
 src/account.js     # pantalla de acceso y ciclo de sesión
 src/supabase.js    # cliente con configuración pública
 src/store.js       # persistencia local, cachés por cuenta e importación
+src/share.js       # enlaces de importación pendientes y rutinas recibidas
 src/routines.js    # normalización y copias independientes de rutinas favoritas
 src/cloud-store.js # sincronización serial y control de revisiones
 src/style.css
 supabase/migrations/
 supabase/tests/
+supabase/config.toml  # Supabase local para la prueba end-to-end
+scripts/e2e.sh
+tests/e2e/
 tests/
 ```
 
