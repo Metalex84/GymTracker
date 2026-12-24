@@ -61,7 +61,7 @@ const usesWeight = (type) => fieldsFor(type).some((f) => f.k === 'w') && String(
 
 const S = defaults();
 let account;
-const ui = { tab: 'catalog', q: '', muscle: '', equipment: '', hideStretch: false, modal: null, routineEditor: null, progress: '', timer: null };
+const ui = { tab: 'catalog', q: '', muscle: '', includeSecondary: false, equipment: '', hideStretch: false, modal: null, routineEditor: null, progress: '', timer: null };
 
 const persist = () => {
   if (account.isGuest) {
@@ -301,9 +301,10 @@ function catalogView() {
         <input type="search" id="q" placeholder="Buscar ejercicio…" value="${esc(ui.q)}" autocomplete="off" />
         <button type="button" class="btn" data-act="clear-filters">Limpiar filtros</button>
       </div>
-      <select id="f-muscle"><option value="">Todos los músculos</option>
+      <select id="f-muscle"><option value="">Todos los músculos principales</option>
         ${MUSCLES.map((m) => `<option value="${esc(m)}" ${ui.muscle === m ? 'selected' : ''}>${esc(tr('muscle', m))}</option>`).join('')}
       </select>
+      <label class="check small"><input type="checkbox" id="f-secondary" ${ui.includeSecondary ? 'checked' : ''} /> Incluir músculos secundarios</label>
       <select id="f-equip"><option value="">Todo el equipamiento</option>
         ${EQUIPMENT.map((m) => `<option value="${esc(m)}" ${ui.equipment === m ? 'selected' : ''}>${esc(tr('equipment', m))}</option>`).join('')}
       </select>
@@ -319,7 +320,7 @@ function catalogView() {
 function filtered() {
   const q = normalizeSearch(ui.q.trim());
   return EX.filter((e) => {
-    if (ui.muscle && e.muscle !== ui.muscle && !e.secondary.includes(ui.muscle)) return false;
+    if (ui.muscle && e.muscle !== ui.muscle && !(ui.includeSecondary && e.secondary.includes(ui.muscle))) return false;
     if (ui.equipment && e.equipment !== ui.equipment) return false;
     if (ui.hideStretch && e.stretch) return false;
     if (!q) return true;
@@ -646,7 +647,7 @@ document.addEventListener('click', (ev) => {
       }
       return;
     case 'clear-filters':
-      Object.assign(ui, { q: '', muscle: '', equipment: '', hideStretch: false });
+      Object.assign(ui, { q: '', muscle: '', includeSecondary: false, equipment: '', hideStretch: false });
       renderView();
       document.getElementById('q').focus();
       return;
@@ -727,6 +728,7 @@ document.addEventListener('change', (ev) => {
   if (!account.allowed() || account.locked()) return;
   const t = ev.target;
   if (t.id === 'f-muscle') { ui.muscle = t.value; renderGrid(); }
+  else if (t.id === 'f-secondary') { ui.includeSecondary = t.checked; renderGrid(); }
   else if (t.id === 'f-equip') { ui.equipment = t.value; renderGrid(); }
   else if (t.id === 'f-stretch') { ui.hideStretch = t.checked; renderGrid(); }
   else if (t.id === 'progress-pick') { ui.progress = t.value; renderView(); }
